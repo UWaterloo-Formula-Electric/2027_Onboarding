@@ -1,2 +1,8 @@
 HIL_onboarding/Bin/
 HIL_onboarding/build/
+build/
+*.elf
+*.bin
+*.hex
+*.o
+*.out

@@ -40,8 +40,13 @@
 #define MCP4728_C0 0U
 #define MCP4728_W1 0U
 #define MCP4728_W0 0U
-#define MCP4728_DAC1 ???
-#define MCP4728_DAC0 ???
+
+#define MCP4728_DAC1_CHA 0U
+#define MCP4728_DAC0_CHA 0U
+
+#define MCP4728_DAC1_CHB 0U
+#define MCP4728_DAC0_CHB 1U
+
 #define MCP4728_UDAC 1U
 #define MCP4728_VREF 0U
 #define MCP4728_PD1 0U
@@ -67,15 +72,18 @@ static HAL_StatusTypeDef buildOutputFrame(uint16_t code, I2cDacFrame_t *frame)
     //D11:D0 is essentially your code. That is what you are setting.
     //The I2C address is not part of this frame, transmitFrame sends it separately.
 
-    frame->bytes[0];
-    frame->bytes[1];
-    frame->bytes[2];
-    frame->bytes[3];
-    frame->bytes[4];
-    frame->bytes[5];
-    frame->bytes[6];
-    frame->length = 7U;
-    return HAL_ERROR;
+    frame->bytes[0] = MCP4728_UDAC || MCP4728_DAC0_CHA << 1 || MCP4728_DAC1_CHA << 2 ||
+         MCP4728_W0 << 3 || MCP4728_W1 << 4 || MCP4728_C0 << 5 || MCP4728_C1 << 6 || MCP4728_C2 << 7 ;
+
+    frame->bytes[1] = code >> 8 || MCP4728_GX << 4 || MCP4728_PD0 << 5 || MCP4728_PD1 << 6 || MCP4728_VREF <<7;
+
+    frame->bytes[2] = (uint8_t)(code & 0xFF);
+    frame->bytes[3] = MCP4728_UDAC || MCP4728_DAC0_CHB << 1 || MCP4728_DAC1_CHB << 2 || 0 << 3 || 0 << 4 ||
+    0 << 5 || 0 << 6 || 0 << 7;
+    frame->bytes[4] = code >> 8 || MCP4728_GX << 4 || MCP4728_PD0 << 5 || MCP4728_PD1 << 6 || MCP4728_VREF <<7;
+    frame->bytes[5] = (uint8_t)(code & 0xFF);
+    frame->length = 6U;
+    return HAL_OK;
 }
 
 static HAL_StatusTypeDef transmitFrame(const I2cDacFrame_t *frame)
@@ -89,7 +97,12 @@ static HAL_StatusTypeDef transmitFrame(const I2cDacFrame_t *frame)
     //TIP: look up HAL_I2C_Master_Transmit. It sends the address byte itself and
     //wants the 7 bit address shifted left by one. Use I2C_DAC_TIMEOUT_MS.
 
-    return HAL_ERROR;
+    if (HAL_I2C_Master_Transmit(&hi2c1,(uint16_t)(I2C_DAC_ADDRESS7 << 1), (uint8_t *)frame->bytes,
+    (uint16_t)frame->length,I2C_DAC_TIMEOUT_MS)!= HAL_OK){
+        return HAL_ERROR;
+    };
+
+    return HAL_OK;
 }
 
 static HAL_StatusTypeDef activateDAC(void)
@@ -100,13 +113,18 @@ static HAL_StatusTypeDef activateDAC(void)
     //LDAC is active low, so work out which level does what, and what state the
     //pin should be left in for the next write.
 
+    HAL_GPIO_WritePin(GPIOF, GPIO_PIN_10, GPIO_PIN_RESET); /* Assert active-low LDAC */
+    HAL_Delay(T_LDAC_MS);                                   /* Hold time (1 ms per comment) */
+    HAL_GPIO_WritePin(GPIOF, GPIO_PIN_10, GPIO_PIN_SET);
+
+
     // assert
 
     // wait
 
     // release
 
-    return HAL_ERROR;
+    return HAL_OK;
 }
 
 HAL_StatusTypeDef i2cDacInit(void)
